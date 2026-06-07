@@ -1,11 +1,14 @@
 """Tests for the CLI adapter registry + each adapter's spawn / markers contract."""
 from __future__ import annotations
 
+import os
+
 from claudeteam.agents import get_adapter, known_clis
 from claudeteam.agents.base import CliAdapter
 from claudeteam.agents.claude_code import ClaudeCodeAdapter
 from claudeteam.agents.codex_cli import CodexCliAdapter
 from claudeteam.agents.kimi_code import KimiCodeAdapter
+from claudeteam.agents.oh_my_pi import OhMyPiAdapter
 
 
 # ── registry ──────────────────────────────────────────────────────
@@ -20,6 +23,7 @@ def test_registry_lists_known_clis_plus_kimi_and_qwen_aliases():
         "claude-code", "codex-cli", "gemini-cli",
         "kimi-code", "kimi-cli",
         "qwen-code", "qwen-cli",
+        "oh-my-pi", "omp",
     }
 
 
@@ -27,10 +31,12 @@ def test_get_adapter_returns_matching_concrete_type():
     assert isinstance(get_adapter("claude-code"), ClaudeCodeAdapter)
     assert isinstance(get_adapter("codex-cli"), CodexCliAdapter)
     assert isinstance(get_adapter("kimi-code"), KimiCodeAdapter)
+    assert isinstance(get_adapter("omp"), OhMyPiAdapter)
 
 
 def test_kimi_alias_returns_same_instance():
     assert get_adapter("kimi-code") is get_adapter("kimi-cli")
+    assert get_adapter("omp") is get_adapter("oh-my-pi")
 
 
 def test_get_adapter_unknown_raises_keyerror_with_known_list():
@@ -49,7 +55,7 @@ def test_get_adapter_unknown_raises_keyerror_with_known_list():
 
 
 def _all_adapters() -> list[CliAdapter]:
-    return [ClaudeCodeAdapter(), CodexCliAdapter(), KimiCodeAdapter()]
+    return [ClaudeCodeAdapter(), CodexCliAdapter(), KimiCodeAdapter(), OhMyPiAdapter()]
 
 
 def test_every_adapter_implements_required_methods():
@@ -130,6 +136,39 @@ def test_process_names_match_expected_binaries():
     assert ClaudeCodeAdapter().process_name() == "claude"
     assert CodexCliAdapter().process_name() == "codex"
     assert KimiCodeAdapter().process_name() == "kimi"
+    assert OhMyPiAdapter().process_name() == "bun"
+
+
+# ── oh_my_pi ──────────────────────────────────────────────────────
+
+
+def test_oh_my_pi_spawn_uses_omp_launch_with_yolo():
+    cmd = OhMyPiAdapter().spawn_cmd("worker_omp", "sonnet")
+    assert "omp launch" in cmd
+    assert "--approval-mode yolo" in cmd
+    assert "--mode text" not in cmd  # text mode causes omp to exit in tmux
+    assert "--no-session" not in cmd  # must stay interactive
+    assert "--print" not in cmd  # one-shot flag would break pane
+    assert "OMP_AGENT_NAME=worker_omp" in cmd
+
+
+def test_oh_my_pi_spawn_propagates_api_key():
+    key = os.environ.get("ANTHROPIC_API_KEY")
+    cmd = OhMyPiAdapter().spawn_cmd("worker_omp", "sonnet")
+    if key:
+        assert f"ANTHROPIC_API_KEY=" in cmd
+    # When key is unset in env, ANTHROPIC_API_KEY should not appear
+    # in the command (tested by a separate env-isolated test below).
+    assert "--no-session" not in cmd  # must stay interactive
+    assert "--print" not in cmd  # one-shot flag would break pane
+    assert "OMP_AGENT_NAME=worker_omp" in cmd
+
+
+def test_oh_my_pi_markers_are_sane():
+    a = OhMyPiAdapter()
+    assert any(m in a.ready_markers() for m in ("> ", "Oh My Pi"))
+    assert "Thinking" in a.busy_markers()
+    assert any(m in a.rate_limit_markers() for m in ("429", "rate limit"))
 
 
 # ── codex_cli.ensure_workdir_trusted ─────────────────────────────

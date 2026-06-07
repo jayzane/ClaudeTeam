@@ -5,6 +5,7 @@ Kill an agent's tmux window and mark its status.  Refuses to fire 'manager'
 """
 from __future__ import annotations
 
+from claudeteam.agents import adapter_for_agent
 from claudeteam.runtime import config, tmux
 from claudeteam.store import local_facts
 from claudeteam.util import error_exit, usage_error
@@ -28,9 +29,8 @@ def main(argv: list[str]) -> int:
         print(f"⚠️  {agent} has no pane in session {session}")
         local_facts.upsert_status(agent, "已停止", "fired (no pane)")
         return 0
-
-    # send Ctrl-C to interrupt whatever's running, then kill the window
-    tmux.send_keys(target, "C-c")
+    # send interrupt key to cancel whatever's running, then kill the window
+    tmux.send_keys(target, adapter_for_agent(agent).interrupt_key())
     tmux.kill_window(target)
 
     local_facts.upsert_status(agent, "已停止", "fired")

@@ -52,6 +52,14 @@ class CliAdapter(ABC):
         """
         return ["Enter", "C-m", "C-j"]
 
+    def interrupt_key(self) -> str:
+        """Tmux key to interrupt/cancel the CLI's current operation.
+
+        Most CLIs (Claude Code, Codex, Kimi, Gemini, Qwen) use Ctrl-C.
+        omp (Oh My Pi) uses Escape instead.
+        """
+        return "C-c"
+
     def rate_limit_markers(self) -> list[str]:
         """Strings that, if present in the pane tail, mean the CLI is
         currently rate-limited and won't process new input. Empty by

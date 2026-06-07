@@ -42,7 +42,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Callable
 
-from claudeteam.agents import identity
+from claudeteam.agents import adapter_for_agent, identity
 from claudeteam.feishu import pane_state
 from claudeteam.feishu.cards import (
     beijing_stamp, column_set_2, column_set_3, fenced_block, load_color,
@@ -636,13 +636,14 @@ def _handle_compact(args: str, ctx: SlashContext) -> str:
 
 def _handle_stop(args: str, ctx: SlashContext) -> str:
     if not args.strip():
-        return "用法: /stop <agent>\n例: /stop worker_cc（送 C-c 中断当前动作）"
+        return "用法: /stop <agent>\n例: /stop worker_cc（中断 agent 当前动作）"
     agent = args.strip().split()[0]
     if (warn := _bad_agent(agent, ctx)):
         return warn
-    ok = tmux.send_keys(tmux.Target(ctx.session, agent), "C-c")
+    key = adapter_for_agent(agent).interrupt_key()
+    ok = tmux.send_keys(tmux.Target(ctx.session, agent), key)
     glyph = "✅" if ok else "❌"
-    return f"{glyph} /stop → {ctx.session}:{agent} · 已送 C-c"
+    return f"{glyph} /stop → {ctx.session}:{agent} · 已送 {key}"
 
 
 def _handle_clear(args: str, ctx: SlashContext) -> str:
